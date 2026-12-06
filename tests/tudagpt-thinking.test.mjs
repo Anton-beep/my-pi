@@ -1,26 +1,11 @@
 import assert from "node:assert/strict";
-import { createRequire, registerHooks } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { piAiUrl } from "./pi-runtime.mjs";
 
-const require = createRequire(import.meta.url);
-const piAiEntry = require.resolve.paths("@earendil-works/pi-ai")
-  .map((path) => join(path, "@earendil-works/pi-ai/dist/index.js")).find(existsSync);
-assert.ok(piAiEntry, "Set NODE_PATH to the node_modules directory containing Pi");
-const piAiUrl = pathToFileURL(piAiEntry);
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === "@earendil-works/pi-ai") return { url: piAiUrl.href, shortCircuit: true };
-    if (specifier.startsWith("@earendil-works/pi-ai/")) {
-      const relative = specifier.slice("@earendil-works/pi-ai/".length);
-      return { url: new URL(`${relative}.js`, piAiUrl).href, shortCircuit: true };
-    }
-    return nextResolve(specifier, context);
-  },
-});
 const { streamTudagpt } = await import("../extensions/tudagpt-thinking/stream.ts");
+const { resolveCatalog } = await import("../extensions/tudagpt-thinking/catalog.ts");
+const { createTudagptProvider } = await import("../extensions/tudagpt-thinking/provider.ts");
 
 const model = {
   id: "test-model", name: "Test", api: "openai-completions", provider: "tudagpt",
@@ -67,11 +52,7 @@ async function run(deltas, options = {}) {
 
 const { getSupportedThinkingLevels } = await import("@earendil-works/pi-ai");
 const provider = JSON.parse(readFileSync(new URL("../models.json", import.meta.url), "utf8")).providers.tudagpt;
-const configuredModel = (id) => {
-  const entry = provider.models.find((entry) => entry.id === id);
-  assert.ok(entry, `Missing Tudagpt model ${id}`);
-  return { ...model, ...entry, compat: { ...provider.compat, ...entry.compat } };
-};
+const configuredModel = (id) => resolveCatalog({ data: [{ id }] }, model.baseUrl).models[0];
 
 const visible = (message) => message.content.map(({ type, text, thinking }) => ({ type, ...(type === "text" ? { text } : { thinking }) }));
 
@@ -171,20 +152,19 @@ test("setup failures terminate with the original provider error", async () => {
   assert.deepEqual(events.map((event) => event.type), ["error"]);
 });
 
-test("the extension loads with Pi's real loader and registers only Tudagpt streaming", async () => {
+test("the extension loads with Pi's real loader and registers a dynamic Tudagpt provider", async () => {
   const { loadExtensions } = await import(new URL("../../pi-coding-agent/dist/core/extensions/loader.js", piAiUrl));
   const extensionPath = new URL("../extensions/tudagpt-thinking/index.ts", import.meta.url).pathname;
   const loaded = await loadExtensions([extensionPath], process.cwd());
   assert.deepEqual(loaded.errors, []);
   assert.equal(loaded.extensions.length, 1);
-  assert.equal(loaded.runtime.pendingProviderRegistrations.length, 1);
-  const [{ name, config }] = loaded.runtime.pendingProviderRegistrations;
-  assert.equal(name, "tudagpt");
-  assert.equal(config.api, "openai-completions");
-  assert.equal(typeof config.streamSimple, "function");
-  assert.equal(config.models, undefined);
-  assert.equal(config.baseUrl, undefined);
-  assert.equal(config.apiKey, undefined);
+  assert.equal(loaded.runtime.pendingNativeProviderRegistrations.length, 1);
+  const [{ provider: dynamic }] = loaded.runtime.pendingNativeProviderRegistrations;
+  assert.equal(dynamic.id, "tudagpt");
+  assert.equal(typeof dynamic.streamSimple, "function");
+  assert.equal(typeof dynamic.refreshModels, "function");
+  assert.deepEqual(dynamic.getModels(), []);
+  assert.equal(dynamic.baseUrl, undefined);
 });
 
 test("DeepSeek exposes verified effort levels and sends none for off", async () => {
@@ -300,18 +280,19 @@ test("thinking deltas arrive before the full HTTP response finishes", { timeout:
 });
 
 test("Pi provider composition preserves the catalog and actually uses the wrapper", async () => {
-  const { loadExtensions } = await import(new URL("../../pi-coding-agent/dist/core/extensions/loader.js", piAiUrl));
   const { composeModelProvider } = await import(new URL("../../pi-coding-agent/dist/core/provider-composer.js", piAiUrl));
-  const loaded = await loadExtensions([new URL("../extensions/tudagpt-thinking/index.ts", import.meta.url).pathname], process.cwd());
-  assert.deepEqual(loaded.errors, []);
-  const [{ config }] = loaded.runtime.pendingProviderRegistrations;
-  const composed = composeModelProvider("tudagpt", undefined, {
-    getProvider: () => ({
-      api: provider.api, baseUrl: model.baseUrl, apiKey: "test-key",
-      compat: provider.compat, models: provider.models,
-    }),
-  }, config);
-  assert.equal(composed.getModels().length, provider.models.length);
+  const dynamic = createTudagptProvider({
+    fetch: async () => Response.json({ data: [{ id: "gwdg/qwen3.8-27b" }, { id: "new/model" }] }),
+  });
+  const composed = composeModelProvider("tudagpt", dynamic, {
+    getProvider: () => ({ ...provider, baseUrl: model.baseUrl, apiKey: "test-key" }),
+  });
+  await composed.refreshModels({
+    allowNetwork: true, baseUrl: model.baseUrl, credential: { type: "api_key", key: "test-key" },
+    signal: new AbortController().signal,
+    publish: async (publication) => { publication.update?.(); return true; },
+  });
+  assert.deepEqual(composed.getModels().map((entry) => entry.id), ["gwdg/qwen3.8-27b", "new/model"]);
   const selected = composed.getModels().find((entry) => entry.id === "gwdg/qwen3.8-27b");
   assert.deepEqual(getSupportedThinkingLevels(selected), ["off", "low", "medium", "high"]);
   const { message, request } = await run([{ content: "<think>reason</think>answer" }], {
