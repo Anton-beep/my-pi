@@ -30,7 +30,15 @@
         {
           "id": "gwdg/deepseek-v4.1-flash-1017",
           "name": "DeepSeek V4.1 Flash 1017 (GWDG)",
-          "reasoning": false,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": "none",
+            "minimal": null
+          },
+          "compat": {
+            "supportsReasoningEffort": true,
+            "thinkingFormat": "openai"
+          },
           "input": [
             "text",
             "image"
@@ -80,7 +88,13 @@
         {
           "id": "gwdg/glm-5.3",
           "name": "GLM 5.3 (GWDG)",
-          "reasoning": false,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null,
+            "low": null,
+            "medium": null
+          },
           "input": [
             "text"
           ],
@@ -96,7 +110,15 @@
         {
           "id": "gwdg/glm-5.3-flash",
           "name": "GLM 5.3 Flash (GWDG)",
-          "reasoning": false,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null
+          },
+          "compat": {
+            "supportsReasoningEffort": true,
+            "thinkingFormat": "openai"
+          },
           "input": [
             "text",
             "image"
@@ -229,7 +251,16 @@
         {
           "id": "gwdg/qwen3.8-27b",
           "name": "Qwen3.8 27B (GWDG)",
-          "reasoning": false,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": "none",
+            "minimal": null,
+            "high": "xhigh"
+          },
+          "compat": {
+            "supportsReasoningEffort": true,
+            "thinkingFormat": "openai"
+          },
           "input": [
             "text",
             "image"
