@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.8.0",
+  "lastChangelogVersion": "1.10.0",
   "defaultProvider": "opencode-go",
   "defaultModel": "deepseek-v4.1-flash",
   "defaultThinkingLevel": "max",
@@ -9,7 +9,11 @@
     "npm:@juicesharp/rpiv-ask-user-question",
     "git:github.com/obra/superpowers",
     "npm:pi-open-tui",
-    "npm:pi-goal-x"
+    "npm:pi-goal-x",
+    {
+      "source": "https://github.com/jayzeng/pi-memory",
+      "extensions": []
+    }
   ],
   "subagents": {
     "defaultProvider": "opencode-go",
@@ -41,15 +45,17 @@
       "enforce": true,
       "strict": true,
       "allow": [
-        "opencode-go/deepseek-v4.1-flash"
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/muse-ember-1.1-free"
       ]
     }
   },
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0",
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
-    "{\"source\":\"npm:pi-open-tui\",\"scope\":\"user\"}": "0.4.7"
+    "{\"source\":\"npm:pi-open-tui\",\"scope\":\"user\"}": "0.4.10"
   },
   "deviceId": "520b9395-1eb9-4868-b061-823ad8a3bec7",
-  "hideThinkingBlock": true
+  "hideThinkingBlock": true,
+  "radiusIntroShown": true
 }

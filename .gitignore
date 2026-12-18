@@ -24,3 +24,6 @@ themes/omarchy-system.json
 
 mcp-auth.json
 crashes.json
+
+cache/
+pi-goal-x-trusted-verify.json
