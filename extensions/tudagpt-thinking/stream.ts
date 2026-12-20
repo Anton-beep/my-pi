@@ -2,9 +2,9 @@ import {
   type AssistantMessage, type AssistantMessageEvent, type Model, type SimpleStreamOptions,
   type TranscriptContext, createAssistantMessageEventStream, openAICompletionsApi,
 } from "@earendil-works/pi-ai/compat";
+import type { SlidingWindowRateLimiter } from "./rate-limit.ts";
 
-export function streamTudagpt(model: Model<"openai-completions">, context: TranscriptContext, options?: SimpleStreamOptions) {
-  const source = openAICompletionsApi().streamSimple(model, context, options);
+export function streamTudagpt(model: Model<"openai-completions">, context: TranscriptContext, options?: SimpleStreamOptions, limiter?: SlidingWindowRateLimiter) {
   const stream = createAssistantMessageEventStream();
   const message: AssistantMessage = {
     role: "assistant", provider: model.provider, api: model.api, model: model.id,
@@ -93,6 +93,8 @@ export function streamTudagpt(model: Model<"openai-completions">, context: Trans
 
   (async () => {
     try {
+      if (limiter) await limiter.acquire(options?.signal);
+      const source = openAICompletionsApi().streamSimple(model, context, options);
       for await (const event of source) {
         const original = "partial" in event ? event.partial : event.type === "done" ? event.message : event.error;
         Object.assign(message, original, { content: message.content });
