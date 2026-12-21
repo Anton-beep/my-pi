@@ -23,15 +23,22 @@ Run docling as an ephemeral tool — no project dependencies and no global insta
 ### Standard conversion
 
 ```bash
-PDF="report.pdf"                     # path to the PDF file
-OUT_DIR="${PDF%.*}-processed"       # strips ".pdf", appends "-processed": report-processed
+PDF="report.pdf"                          # path to the PDF file
+ABS_PDF="$(realpath "$PDF")"              # docling runs from OUT_DIR
+OUT_DIR="${PDF%.*}-processed"             # strips ".pdf", appends "-processed": report-processed
 MD="${OUT_DIR}/$(basename "${PDF%.*}").md"   # report-processed/report.md
+mkdir -p "$OUT_DIR"
 
-uvx --from docling docling \
-  --to md \
-  --image-export-mode referenced \
-  --table-mode accurate \
-  --device cpu \
-  --output "$OUT_DIR" \
-  "$PDF"
+(
+  cd "$OUT_DIR" && \
+  uvx --from docling --with onnxruntime docling convert \
+    --to md \
+    --image-export-mode referenced \
+    --table-mode accurate \
+    --device cpu \
+    --output . \
+    "$ABS_PDF"
+)
 ```
+
+Run from inside `$OUT_DIR` with `--output .` so referenced images land next to the Markdown with working relative links. `--with onnxruntime` lets RapidOCR use its ONNX backend instead of the PyTorch backend that currently fails on checkpoint loading.
